@@ -278,11 +278,24 @@ fn delegate_class(env: &mut Env) -> &'static JClass<'static> {
                 env.new_direct_byte_buffer(dex_bytes.as_ptr() as *mut u8, dex_bytes.len())
             }
             .unwrap();
+            // The system class loader as parent: with a null one, Android 9
+            // and earlier resolve no framework class from the dex, and
+            // loading `Delegate` (an `AccessibilityDelegate`) throws.
+            let system_class_loader = env
+                .call_static_method(
+                    jni_str!("java/lang/ClassLoader"),
+                    jni_str!("getSystemClassLoader"),
+                    jni_sig!("()Ljava/lang/ClassLoader;"),
+                    &[],
+                )
+                .unwrap()
+                .l()
+                .unwrap();
             let dex_class_loader = env
                 .new_object(
                     &dex_class_loader_class,
                     jni_sig!("(Ljava/nio/ByteBuffer;Ljava/lang/ClassLoader;)V"),
-                    &[(&dex_buffer).into(), (&JObject::null()).into()],
+                    &[(&dex_buffer).into(), (&system_class_loader).into()],
                 )
                 .unwrap();
             let class_name = env.new_string("dev.accesskit.android.Delegate").unwrap();
